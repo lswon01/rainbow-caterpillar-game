@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#fff7d6">
+  <title>무지개 애벌레 놀이터</title>
+  <style>
+    :root{--ink:#28334a;--cream:#fff8d9;--pink:#ff6f91;--mint:#42d3a8;--blue:#54a9ff;--yellow:#ffd84d;--purple:#9f7aea}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--cream);font-family:"Arial Rounded MT Bold","Noto Sans KR",system-ui,sans-serif;color:var(--ink);touch-action:none}
+    canvas{display:block;width:100%;height:100%;cursor:crosshair}
+    button{font:inherit;border:0;cursor:pointer}
+    .hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between}
+    .top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+    .pill{background:#fffffff0;border:3px solid #fff;border-radius:18px;padding:8px 12px;box-shadow:0 5px 0 #28334a22;font-size:16px;font-weight:900;white-space:nowrap}
+    .mission{max-width:min(58vw,330px);white-space:normal}.mission b{color:#ef5b83}
+    .hearts{letter-spacing:2px;color:#ff587d}
+    .bottom{display:flex;align-items:flex-end;justify-content:space-between}
+    .hint{font-size:13px;background:#28334acc;color:#fff;border-radius:14px;padding:8px 11px;opacity:.85}
+    .sound{pointer-events:auto;width:48px;height:48px;border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 5px 0 #28334a2a;border:3px solid #fff;font-size:23px}
+    .screen{position:fixed;inset:0;display:grid;place-items:center;padding:22px;background:linear-gradient(155deg,#fff7ceea,#d9fff2ed);z-index:5}
+    .screen.hidden{display:none}
+    .card{width:min(92vw,470px);text-align:center;background:#ffffffed;border:5px solid #fff;border-radius:32px;padding:24px 22px 22px;box-shadow:0 16px 0 #705d9a25,0 24px 50px #28334a25}
+    .mascot{font-size:72px;filter:drop-shadow(0 6px 0 #28334a19);animation:bob 1.5s ease-in-out infinite}
+    h1{font-size:clamp(29px,8vw,46px);line-height:1.05;margin:5px 0 9px;color:#7454b8;text-shadow:0 3px 0 #fff}
+    .sub{font-size:17px;line-height:1.55;margin:0 auto 18px;max-width:360px}
+    .play{width:100%;min-height:64px;border-radius:20px;background:linear-gradient(#ff7aa0,#f04f7d);color:#fff;font-size:23px;font-weight:900;box-shadow:0 7px 0 #bd3158;margin-top:5px}
+    .play:active{transform:translateY(5px);box-shadow:0 2px 0 #bd3158}
+    .small{font-size:13px;color:#697386;margin:14px 0 0}
+    .result{display:flex;justify-content:center;gap:10px;margin:14px 0}.result span{background:#fff4c9;border-radius:15px;padding:10px 14px;font-weight:900}
+    .toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-20px) scale(.9);z-index:4;opacity:0;background:#fff;border:4px solid #ffd84d;border-radius:22px;padding:12px 20px;font-size:22px;font-weight:900;box-shadow:0 9px 0 #28334a22;pointer-events:none;transition:.2s}
+    .toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+    @keyframes bob{50%{transform:translateY(-8px) rotate(2deg)}}
+    @media(max-width:520px){.pill{font-size:14px;padding:7px 9px}.hint{font-size:11px}.card{padding:20px 18px}.mascot{font-size:62px}}
+    @media(prefers-reduced-motion:reduce){.mascot{animation:none}}
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="먹이를 모으며 자라는 무지개 애벌레 게임"></canvas>
+  <div class="hud" aria-live="polite">
+    <div class="top">
+      <div class="pill">⭐ <span id="score">0</span> · Lv.<span id="level">1</span></div>
+      <div class="pill mission">오늘의 놀이: 별을 <b><span id="goalNow">0</span>/30</b>개 모아요!</div>
+      <div class="pill hearts" id="hearts">♥♥♥</div>
+    </div>
+    <div class="bottom"><div class="hint">화면을 누르거나 손가락으로 끌어 움직여요</div><button class="sound" id="sound" aria-label="소리 켜기 또는 끄기">🔊</button></div>
+  </div>
+  <div class="toast" id="toast">참 잘했어요! 🎉</div>
+  <section class="screen" id="start">
+    <div class="card"><div class="mascot">🐛</div><h1>무지개 애벌레<br>놀이터</h1><p class="sub">반짝이는 별과 과일을 모아<br>세상에서 가장 멋진 애벌레가 되어 봐요!</p><button class="play" id="startBtn">놀이 시작!</button><p class="small">광고·결제·채팅 없이 안전하게 놀아요</p></div>
+  </section>
+  <section class="screen hidden" id="over">
+    <div class="card"><div class="mascot">🌈</div><h1>잠깐 쉬어가요</h1><p class="sub" id="overMessage">다른 친구와 부딪혔어요. 괜찮아요!</p><div class="result"><span>⭐ <b id="finalScore">0</b></span><span>최고 <b id="bestScore">0</b></span></div><button class="play" id="againBtn">다시 놀기</button><p class="small">누구나 실수할 수 있어요. 천천히 다시 해봐요.</p></div>
+  </section>
+<script>
+(()=>{
+  'use strict';
+  const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+  const $=s=>document.querySelector(s), ui={score:$('#score'),level:$('#level'),goal:$('#goalNow'),hearts:$('#hearts'),toast:$('#toast'),start:$('#start'),over:$('#over')};
+  const colors=['#ff6f91','#ffd84d','#42d3a8','#54a9ff','#9f7aea','#ff9f43'];
+  let W=0,H=0,dpr=1,running=false,last=0,score=0,hearts=3,goal=0,soundOn=true,raf=0,foods=[],bots=[],sparkles=[];
+  let target={x:0,y:0},pointerDown=false,audio=null;
+  const player={x:0,y:0,angle:0,speed:165,length:7,radius:14,trail:[]};
+  function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!player.x){player.x=W/2;player.y=H*.62;target={x:W/2,y:H*.35}}}
+  function rand(a,b){return a+Math.random()*(b-a)}
+  function safePoint(m=35){return{x:rand(m,W-m),y:rand(95,H-m)}}
+  function makeFood(){const p=safePoint(24);return{...p,r:rand(6,10),kind:Math.random()<.16?'fruit':'star',phase:rand(0,6.28)}}
+  function makeBot(i){const p=safePoint(80);return{x:p.x,y:p.y,angle:rand(0,6.28),speed:rand(52,82),radius:10+Math.min(i,3),length:rand(5,10)|0,trail:[],color:colors[(i+2)%colors.length],turn:rand(-1,1),name:['몽글이','초롱이','통통이','구름이'][i%4]}}
+  function reset(){score=0;hearts=3;goal=0;player.x=W/2;player.y=H*.62;player.angle=-Math.PI/2;player.length=7;player.radius=14;player.trail=[];target={x:W/2,y:H*.35};foods=Array.from({length:48},makeFood);bots=Array.from({length:4},(_,i)=>makeBot(i));sparkles=[];updateHud()}
+  function updateHud(){ui.score.textContent=score;ui.level.textContent=1+Math.floor(score/50);ui.goal.textContent=Math.min(goal,30);ui.hearts.textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts)}
+  function beep(freq=520,d=.08,type='sine'){if(!soundOn)return;audio??=new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.05,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+  function point(e){const r=canvas.getBoundingClientRect();target.x=e.clientX-r.left;target.y=e.clientY-r.top}
+  canvas.addEventListener('pointerdown',e=>{pointerDown=true;point(e);canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(pointerDown||e.pointerType==='mouse')point(e)});canvas.addEventListener('pointerup',()=>pointerDown=false);
+  function trailBody(o,spacing){if(!o.trail.length)o.trail.push({x:o.x,y:o.y});const h=o.trail[0],d=Math.hypot(o.x-h.x,o.y-h.y);if(d>spacing*.5)o.trail.unshift({x:o.x,y:o.y});o.trail=o.trail.slice(0,o.length*5);return Array.from({length:o.length},(_,i)=>o.trail[Math.min(i*5,o.trail.length-1)]||{x:o.x,y:o.y})}
+  function movePlayer(dt){const wanted=Math.atan2(target.y-player.y,target.x-player.x),diff=Math.atan2(Math.sin(wanted-player.angle),Math.cos(wanted-player.angle));player.angle+=diff*Math.min(1,dt*6);player.x+=Math.cos(player.angle)*player.speed*dt;player.y+=Math.sin(player.angle)*player.speed*dt;const pad=16;if(player.x<pad||player.x>W-pad||player.y<78||player.y>H-pad){player.x=Math.max(pad,Math.min(W-pad,player.x));player.y=Math.max(78,Math.min(H-pad,player.y));player.angle+=Math.PI*.65}trailBody(player,player.radius)}
+  function moveBots(dt){for(const b of bots){if(Math.random()<.025)b.turn=rand(-1,1);b.angle+=b.turn*dt*1.6;b.x+=Math.cos(b.angle)*b.speed*dt;b.y+=Math.sin(b.angle)*b.speed*dt;if(b.x<25||b.x>W-25)b.angle=Math.PI-b.angle;if(b.y<90||b.y>H-25)b.angle=-b.angle;b.x=Math.max(20,Math.min(W-20,b.x));b.y=Math.max(85,Math.min(H-20,b.y));trailBody(b,b.radius)}}
+  function burst(x,y,c){for(let i=0;i<10;i++)sparkles.push({x,y,vx:rand(-90,90),vy:rand(-90,90),life:1,c})}
+  function collect(){for(let i=foods.length-1;i>=0;i--){const f=foods[i];if(Math.hypot(player.x-f.x,player.y-f.y)<player.radius+f.r+4){score+=f.kind==='fruit'?5:1;goal+=f.kind==='fruit'?3:1;if(score%10<5&&score-(f.kind==='fruit'?5:1)<Math.floor(score/10)*10)player.length=Math.min(24,player.length+1);burst(f.x,f.y,f.kind==='fruit'?'#ff6f91':'#ffd84d');beep(f.kind==='fruit'?720:560,.08,'triangle');foods.splice(i,1);foods.push(makeFood());if(goal>=30&&goal-(f.kind==='fruit'?3:1)<30){ui.toast.classList.add('show');setTimeout(()=>ui.toast.classList.remove('show'),1800);beep(880,.18)}updateHud()}}}
+  function collisions(){for(const b of bots){if(Math.hypot(player.x-b.x,player.y-b.y)<player.radius+b.radius*.82){hearts--;burst(player.x,player.y,'#ff6f91');beep(180,.25,'sawtooth');player.x=W/2;player.y=H*.62;target={x:W/2,y:H*.35};updateHud();if(hearts<=0)finish();return}}}
+  function drawBackground(){ctx.fillStyle='#fff9df';ctx.fillRect(0,0,W,H);ctx.globalAlpha=.23;for(let x=30;x<W;x+=70)for(let y=45;y<H;y+=70){ctx.fillStyle=((x+y)/70)%2?'#ffd84d':'#8fe3cb';ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()}ctx.globalAlpha=1}
+  function drawFood(f,t){const bob=Math.sin(t*3+f.phase)*2;ctx.save();ctx.translate(f.x,f.y+bob);if(f.kind==='fruit'){ctx.fillStyle='#ff5d79';ctx.beginPath();ctx.arc(0,1,f.r,0,7);ctx.fill();ctx.fillStyle='#58b96f';ctx.rotate(-.5);ctx.fillRect(0,-f.r-4,3,7)}else{ctx.fillStyle='#ffd84d';ctx.strokeStyle='#e8aa24';ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?f.r*.48:f.r,x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore()}
+  function drawCreature(o,isPlayer=false){const body=trailBody(o,o.radius);for(let i=body.length-1;i>=0;i--){const p=body[i],r=o.radius*(1-i/body.length*.18);ctx.fillStyle=isPlayer?colors[i%colors.length]:o.color;ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fill();ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.stroke()}ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle);ctx.fillStyle=isPlayer?'#ff7a9d':o.color;ctx.beginPath();ctx.arc(0,0,o.radius*1.08,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(o.radius*.42,-o.radius*.38,4.2,0,7);ctx.arc(o.radius*.42,o.radius*.38,4.2,0,7);ctx.fill();ctx.fillStyle='#28334a';ctx.beginPath();ctx.arc(o.radius*.52,-o.radius*.38,2,0,7);ctx.arc(o.radius*.52,o.radius*.38,2,0,7);ctx.fill();ctx.restore();ctx.font='800 12px system-ui';ctx.textAlign='center';ctx.fillStyle='#28334a';ctx.fillText(isPlayer?'나':o.name,o.x,o.y-o.radius-12)}
+  function drawSparkles(dt){for(let i=sparkles.length-1;i>=0;i--){const s=sparkles[i];s.life-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=80*dt;ctx.globalAlpha=Math.max(0,s.life);ctx.fillStyle=s.c;ctx.beginPath();ctx.arc(s.x,s.y,4*s.life,0,7);ctx.fill();if(s.life<=0)sparkles.splice(i,1)}ctx.globalAlpha=1}
+  function loop(ms){if(!running)return;const dt=Math.min(.033,(ms-last)/1000||0);last=ms;movePlayer(dt);moveBots(dt);collect();collisions();drawBackground();const t=ms/1000;foods.forEach(f=>drawFood(f,t));bots.forEach(b=>drawCreature(b));drawCreature(player,true);drawSparkles(dt);raf=requestAnimationFrame(loop)}
+  function resume(){if(running||hearts<=0||!ui.start.classList.contains('hidden')||!ui.over.classList.contains('hidden'))return;running=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+  function start(){cancelAnimationFrame(raf);reset();ui.start.classList.add('hidden');ui.over.classList.add('hidden');running=true;last=performance.now();beep(440,.1);raf=requestAnimationFrame(loop)}
+  function finish(){running=false;cancelAnimationFrame(raf);const best=Math.max(score,Number(localStorage.getItem('rainbow.best')||0));localStorage.setItem('rainbow.best',best);$('#finalScore').textContent=score;$('#bestScore').textContent=best;ui.over.classList.remove('hidden')}
+  $('#startBtn').addEventListener('click',start);$('#againBtn').addEventListener('click',start);$('#sound').addEventListener('click',e=>{soundOn=!soundOn;e.currentTarget.textContent=soundOn?'🔊':'🔇';if(soundOn)beep(500)});
+  addEventListener('resize',resize);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){running=false;cancelAnimationFrame(raf)}else resume()});
+  addEventListener('pageshow',resume);addEventListener('focus',resume);
+  canvas.addEventListener('pointerdown',resume);
+  resize();drawBackground();foods=Array.from({length:30},makeFood);foods.forEach(f=>drawFood(f,0));drawCreature(player,true);
+})();
+</script>
+</body>
+</html>
